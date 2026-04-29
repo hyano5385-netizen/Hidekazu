@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Mini Dash Pro</title>
+  <style>
+    body { margin: 0; overflow: hidden; font-family: Arial; }
+    canvas { display: block; background: #111; }
+    #menu {
+      position: absolute;
+      width: 100%;
+      height: 100%;
+      background: linear-gradient(#1a1a1a, #000);
+      color: white;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+    }
+    button {
+      padding: 15px 30px;
+      font-size: 20px;
+      cursor: pointer;
+      border: none;
+      border-radius: 10px;
+      background: cyan;
+    }
+  </style>
+</head>
+<body>
+
+<div id="menu">
+  <h1>Mini Dash Pro</h1>
+  <button onclick="startGame()">Start Game</button>
+</div>
+
+<canvas id="game"></canvas>
+
+<script>
+const canvas = document.getElementById("game");
+const ctx = canvas.getContext("2d");
+canvas.width = window.innerWidth;
+canvas.height = window.innerHeight;
+
+let gameRunning = false;
+let score = 0;
+
+let player = {
+  x: 100,
+  y: 0,
+  size: 40,
+  velocityY: 0,
+  gravity: 0.9,
+  jumpPower: -16,
+  grounded: false,
+  jumpCount: 0,
+  maxJumps: 2,
+  inverted: false
+};
+
+let obstacles = [];
+let portals = [];
+
+function resetGame() {
+  obstacles = [];
+  portals = [];
+  score = 0;
+  player.y = canvas.height - 140;
+  player.velocityY = 0;
+  player.jumpCount = 0;
+  player.inverted = false;
+}
+
+function startGame() {
+  document.getElementById("menu").style.display = "none";
+  document.querySelector("#menu h1").innerText = "Mini Dash Pro";
+  resetGame();
+  gameRunning = true;
+}
+
+// Spawn spikes
+function spawnObstacle() {
+  if (!gameRunning) return;
+
+  obstacles.push({
+    x: canvas.width,
+    y: canvas.height - 100,
+    width: 40,
+    height: 40
+  });
+}
+
+// Spawn gravity portals
+function spawnPortal() {
+  if (!gameRunning) return;
+
+  portals.push({
+    x: canvas.width,
+    y: canvas.height - 200,
+    size: 40
+  });
+}
+
+setInterval(spawnObstacle, 1400);
+setInterval(spawnPortal, 4000);
+
+function drawGround() {
+  ctx.fillStyle = "#333";
+  ctx.fillRect(0, canvas.height - 100, canvas.width, 100);
+}
+
+function drawCeiling() {
+  ctx.fillStyle = "#333";
+  ctx.fillRect(0, 0, canvas.width, 100);
+}
+
+function update() {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+  if (gameRunning) {
+    score++;
+
+    // Gravity direction
+    let gravity = player.inverted ? -player.gravity : player.gravity;
+
+    player.velocityY += gravity;
+    player.y += player.velocityY;
+
+    // Ground / ceiling collision
+    if (!player.inverted && player.y >= canvas.height - 140) {
+      player.y = canvas.height - 140;
+      player.velocityY = 0;
+      player.grounded = true;
+      player.jumpCount = 0;
+    }
+
+    if (player.inverted && player.y <= 100) {
+      player.y = 100;
+      player.velocityY = 0;
+      player.grounded = true;
+      player.jumpCount = 0;
+    }
+
+    // Draw player
+    ctx.fillStyle = "cyan";
+    ctx.fillRect(player.x, player.y, player.size, player.size);
+
+    drawGround();
+    drawCeiling();
+
+    // Obstacles
+    ctx.fillStyle = "red";
+    obstacles.forEach((obs, index) => {
+      obs.x -= 7;
+
+      ctx.beginPath();
+      ctx.moveTo(obs.x, obs.y + obs.height);
+      ctx.lineTo(obs.x + obs.width / 2, obs.y);
+      ctx.lineTo(obs.x + obs.width, obs.y + obs.height);
+      ctx.closePath();
+      ctx.fill();
+
+      // Collision
+      if (
+        player.x < obs.x + obs.width &&
+        player.x + player.size > obs.x &&
+        player.y < obs.y + obs.height &&
+        player.y + player.size > obs.y
+      ) {
+        endGame();
+      }
+
+      if (obs.x + obs.width < 0) {
+        obstacles.splice(index, 1);
+      }
+    });
+
+    // Portals
+    ctx.strokeStyle = "yellow";
+    ctx.lineWidth = 4;
+
+    portals.forEach((p, index) => {
+      p.x -= 7;
+
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Collision with portal
+      if (
+        player.x < p.x + p.size &&
+        player.x + player.size > p.x - p.size &&
+        player.y < p.y + p.size &&
+        player.y + player.size > p.y - p.size
+      ) {
+        player.inverted = !player.inverted;
+        player.velocityY = 0;
+        portals.splice(index, 1);
+      }
+
+      if (p.x + p.size < 0) {
+        portals.splice(index, 1);
+      }
+    });
+
+    // Score
+    ctx.fillStyle = "white";
+    ctx.font = "20px Arial";
+    ctx.fillText("Score: " + score, 20, 30);
+  }
+
+  requestAnimationFrame(update);
+}
+
+function endGame() {
+  gameRunning = false;
+  document.getElementById("menu").style.display = "flex";
+  document.querySelector("#menu h1").innerText =
+    "Game Over! Score: " + score;
+}
+
+// Jump system (DOUBLE JUMP)
+document.addEventListener("keydown", (e) => {
+  if (e.code === "Space" && gameRunning) {
+    if (player.jumpCount < player.maxJumps) {
+      player.velocityY = player.inverted ? 16 : -16;
+      player.jumpCount++;
+      player.grounded = false;
+    }
+  }
+});
+
+update();
+</script>
+
+</body>
+</html>
